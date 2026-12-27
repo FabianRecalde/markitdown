@@ -1,0 +1,91 @@
+#!/data/data/com.termux/files/usr/bin/bash
+#
+# Convierte a Markdown el archivo recibido desde el menú Compartir de Android
+# y guarda el .md en Descargas.
+#
+# Termux ejecuta ~/bin/termux-file-editor con la ruta del archivo recibido como
+# único argumento. Supone que markitdown ya está instalado y en el PATH.
+# Instrucciones: termux/compartir/README.md
+
+set -u
+
+descargas="$HOME/storage/downloads"
+registro="$HOME/.cache/markitdown-compartir/ultimo-error.log"
+temporal=""
+incompleto=""
+
+limpiar() {
+    [ -n "$incompleto" ] && rm -f -- "$incompleto"
+    [ -n "$temporal" ] && rm -rf -- "$temporal"
+}
+trap limpiar EXIT
+trap 'exit 130' INT TERM HUP
+
+# Al salir con un código distinto de 0, Termux deja la sesión abierta, así que
+# el mensaje se puede leer sin hacer una pausa aquí.
+fallar() {
+    printf '\nERROR: %s\n' "$1" >&2
+    exit 1
+}
+
+[ "$#" -eq 1 ] || fallar "Se esperaba un solo archivo. Uso: termux-file-editor ARCHIVO"
+[ -f "$1" ] || fallar "No se encuentra el archivo: $1"
+[ -r "$1" ] || fallar "No se puede leer el archivo: $1"
+command -v markitdown >/dev/null 2>&1 ||
+    fallar "No se encuentra markitdown. Instálalo en Termux y comprueba que 'markitdown --version' funciona."
+[ -d "$descargas" ] && [ -w "$descargas" ] ||
+    fallar "No hay acceso a Descargas. Ejecuta 'termux-setup-storage' en Termux y acepta el permiso."
+
+# Con la ruta absoluta, un nombre que empiece por "-" no se toma por una opción.
+entrada=$(realpath -- "$1") || fallar "No se puede abrir el archivo: $1"
+nombre=${1##*/}
+
+# Nombre de salida: sin extensión, sin los caracteres que Android no admite en
+# el almacenamiento compartido y con margen para " (N).md" (máximo 255 bytes).
+base=$(printf '%s' "${nombre%.*}" | tr '\\/:*?"<>|\001-\037\177' '_')
+base=${base/#./_}
+while [ "$(printf '%s' "$base" | wc -c)" -gt 200 ]; do
+    base=${base%?}
+done
+[ -n "$base" ] || base="archivo"
+
+temporal=$(mktemp -d) || fallar "No se pudo crear una carpeta temporal."
+
+printf 'Convirtiendo: %s\n' "$nombre"
+if ! markitdown "$entrada" -o "$temporal/salida.md" >"$temporal/registro" 2>&1; then
+    printf '\n' >&2
+    # Solo el mensaje final de Python, sin la traza; si no lo hay, el final.
+    resumen=$(awk '/^[[:alnum:]_.]+(Error|Exception)(:|$)/ { t = "" ; v = 1 }
+                   v { t = t $0 "\n" } END { printf "%s", t }' "$temporal/registro")
+    [ -n "$resumen" ] || resumen=$(tail -n 5 "$temporal/registro")
+    printf '%s\n' "$resumen" | head -n 12 >&2
+    if mkdir -p "${registro%/*}" && cp "$temporal/registro" "$registro"; then
+        printf '\nDetalle completo: %s\n' "$registro" >&2
+    fi
+    fallar "markitdown no pudo convertir «$nombre». No se ha guardado nada en Descargas."
+fi
+
+# Un PDF escaneado o una foto pueden convertirse "bien" pero sin texto.
+grep -q '[^[:space:]]' "$temporal/salida.md" 2>/dev/null ||
+    fallar "No se encontró texto en «$nombre» (¿es un escaneo o una imagen?). No se ha guardado nada."
+
+# noclobber crea el archivo solo si no existe: nunca se sobrescribe otro .md.
+destino="$descargas/$base.md"
+n=0
+until (set -o noclobber; : >"$destino") 2>/dev/null; do
+    [ -e "$destino" ] || fallar "No se puede escribir en Descargas: $destino"
+    n=$((n + 1))
+    destino="$descargas/$base ($n).md"
+done
+incompleto=$destino
+cat -- "$temporal/salida.md" >"$destino" ||
+    fallar "No se pudo guardar el resultado. ¿Queda espacio libre?"
+incompleto=""
+
+printf '\nListo. Guardado en Descargas como:\n  %s\n' "${destino##*/}"
+
+# Con código 0 Termux cierra la sesión al instante; la pausa deja leer el aviso.
+if [ -t 0 ]; then
+    read -r -p "Pulsa Enter para cerrar. " _ || true
+fi
+exit 0
