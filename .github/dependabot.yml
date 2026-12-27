@@ -12,6 +12,7 @@ updates:
       - "/packages/markitdown-mcp"
       - "/packages/markitdown-ocr"
       - "/packages/markitdown-sample-plugin"
+      - "/packages/markitdown-web"
     schedule:
       interval: "weekly"
     cooldown:
