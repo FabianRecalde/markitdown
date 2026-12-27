@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Convertir a Markdown</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Convertir a Markdown</h1>
+      <form id="form" data-max-bytes="{{max_bytes}}">
+        <label for="file">Archivo (máximo {{max_mb}} MB)</label>
+        <input id="file" type="file" required />
+        <p class="hint">
+          PDF, Word, Excel, PowerPoint, EPUB, HTML, CSV, correos de Outlook,
+          texto y ZIP. El archivo no se guarda en el servidor.
+        </p>
+        <button id="convert" class="primary">Convertir</button>
+      </form>
+      <p id="status" role="status"></p>
+      <section id="result" hidden>
+        <a id="download" class="primary">Descargar .md</a>
+        <button id="copy" type="button">Copiar texto</button>
+        <label for="preview">Vista previa</label>
+        <textarea id="preview" readonly rows="14"></textarea>
+      </section>
+      <form method="post" action="/logout">
+        <button class="link">Cerrar sesión</button>
+      </form>
+    </main>
+  </body>
+</html>

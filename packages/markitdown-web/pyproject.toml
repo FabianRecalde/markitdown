@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "markitdown-web"
+dynamic = ["version"]
+description = 'A private web page that converts files with the "markitdown" library.'
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+classifiers = [
+  "Operating System :: POSIX",
+  "Private :: Do Not Upload",
+  "Programming Language :: Python",
+]
+dependencies = [
+  # Not [all]: audio transcription and the Azure converters send files to third parties.
+  "markitdown[docx,outlook,pdf,pptx,xls,xlsx]>=0.1.10,<2.0",
+  "starlette>=1.0,<2",
+  "uvicorn>=0.30,<1",
+]
+
+[project.optional-dependencies]
+test = ["httpx", "pytest"]
+
+[tool.hatch.version]
+path = "src/markitdown_web/__about__.py"
+
+[project.scripts]
+markitdown-web = "markitdown_web.__main__:main"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src/markitdown_web"]
